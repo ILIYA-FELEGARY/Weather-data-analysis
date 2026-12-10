@@ -8,9 +8,9 @@ data collected for Tehran.
 
 ## Temperature Analysis
 
-- Average Temperature: 18.58 °C
-- Average Maximum Temperature: 23.15 °C
-- Average Minimum Temperature: 13.71 °C
+- Average Temperature: 18.38 °C
+- Average Maximum Temperature: 22.90 °C
+- Average Minimum Temperature: 13.57 °C
 - Hottest Day: 2026-07-11
 - Hottest Daily Mean: 35.90 °C
 - Coldest Day: 2026-01-22
@@ -18,25 +18,25 @@ data collected for Tehran.
 
 ## Rainfall Analysis
 
-- Total Rainfall: 325.50 mm
-- Rainy Days: 120
-- Average Daily Rainfall: 0.89 mm
+- Total Rainfall: 359.60 mm
+- Rainy Days: 127
+- Average Daily Rainfall: 0.94 mm
 - Maximum Daily Rainfall: 27.20 mm
 
 ## Humidity Analysis
 
-- Average Humidity: 41.08 %
-- Maximum Humidity: 89.00 %
+- Average Humidity: 41.71 %
+- Maximum Humidity: 97.00 %
 - Minimum Humidity: 10.00 %
 
 ## Wind Analysis
 
-- Average Maximum Wind Speed: 10.82 km/h
+- Average Maximum Wind Speed: 10.67 km/h
 
 ## Sunshine Analysis
 
-- Average Daily Sunshine: 10.94 hours
-- Total Sunshine: 3994.05 hours
+- Average Daily Sunshine: 10.83 hours
+- Total Sunshine: 4125.42 hours
 
 ## Monthly Analysis
 
@@ -48,10 +48,10 @@ data collected for Tehran.
 
 | Metric | average_temperature | total_rainfall | average_humidity |
 | --- | --- | --- | --- |
-| Winter | 6.48 | 132.00 | 56.61 |
+| Winter | 6.60 | 162.20 | 57.62 |
 | Spring | 15.79 | 124.70 | 45.76 |
 | Summer | 31.10 | 7.90 | 23.89 |
-| Autumn | 20.71 | 60.90 | 38.37 |
+| Autumn | 19.95 | 64.80 | 39.67 |
 
 ## Technologies Used
 

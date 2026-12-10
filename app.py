@@ -1,17 +1,27 @@
-import subprocess
 import sys
-import streamlit as st
 import json
+import streamlit as st
 import pandas as pd
 import plotly.express as px
+import os
+import signal
 from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE_DIR))
+
+from src.multi_city_weather import (
+    search_city,
+    update_city_weather,
+    create_city_id
+)
 
 # ==========================================
 # 1. PAGE CONFIGURATION
 # ==========================================
 
 st.set_page_config(
-    page_title="Tehran Weather Dashboard",
+    page_title="Multi-City Weather Dashboard",
     page_icon="🌤️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -73,154 +83,139 @@ st.markdown("""
 
 
 # ==========================================
-# 3. AUTOMATIC DATA UPDATE & LOAD DATA
+# 3. MULTI-CITY SEARCH, UPDATE & LOAD DATA
 # ==========================================
 
-BASE_DIR = Path(__file__).resolve().parent
+st.sidebar.title("🌍 City Selection")
+st.sidebar.markdown("Search for any city in the world.")
 
-DATA_FILE = (
-    BASE_DIR
-    / "data"
-    / "processed"
-    / "tehran_weather_cleaned.csv"
+if "city_results" not in st.session_state:
+    try:
+        st.session_state.city_results = search_city("Tehran")
+        st.session_state.city_choice = 0
+    except Exception as error:
+        st.error(f"Could not load the default city: {error}")
+        st.stop()
+
+city_query = st.sidebar.text_input(
+    "Search city",
+    placeholder="e.g. Tokyo, London, Mashhad",
+    key="city_query"
 )
 
-
-@st.cache_data(show_spinner=False)
-def update_weather_data():
-
-    scripts = [
-        BASE_DIR / "src" / "data_collection.py",
-        BASE_DIR / "src" / "data_cleaning.py",
-        BASE_DIR / "src" / "insights.py"
-    ]
-
-    for script in scripts:
-
-        result = subprocess.run(
-            [sys.executable, str(script)],
-            cwd=BASE_DIR,
-            capture_output=True,
-            text=True,
-            check=True
-        )
-
-    return pd.Timestamp.now().strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
-
-
-@st.cache_data
-def load_data():
-
-    data = pd.read_csv(DATA_FILE)
-
-    data["time"] = pd.to_datetime(data["time"])
-
-    numeric_columns = [
-        "temperature_2m_max",
-        "temperature_2m_min",
-        "temperature_2m_mean",
-        "relative_humidity_2m_mean",
-        "precipitation_sum",
-        "wind_speed_10m_max",
-        "sunshine_duration"
-    ]
-
-    for column in numeric_columns:
-        data[column] = pd.to_numeric(
-            data[column],
-            errors="coerce"
-        )
-
-    data["sunshine_hours"] = (
-        data["sunshine_duration"] / 3600
-    )
-
-    data = data.sort_values("time")
-
-    return data
-
-
-# Manual refresh button
-if st.sidebar.button("🔄 Refresh Weather Data"):
-
-    update_weather_data.clear()
-    load_data.clear()
-
-
-# Run pipeline once and cache its result
-try:
-
-    with st.spinner("Updating weather data..."):
-
-        last_updated = update_weather_data()
-
-    df = load_data()
-
-    # ==========================================
-    # UPDATE STATUS DISPLAY
-    # ==========================================
-
-    STATUS_FILE = BASE_DIR / "reports" / "update_status.json"
-
-    if STATUS_FILE.exists():
-
-        with open(STATUS_FILE, "r", encoding="utf-8") as file:
-            status = json.load(file)
-
-        st.sidebar.markdown("---")
-        st.sidebar.subheader("📡 Data Update Status")
-
-        st.sidebar.metric(
-            "Total Records",
-            status.get("total_records", len(df))
-        )
-
-        st.sidebar.metric(
-            "New Records",
-            status.get("new_records", 0)
-        )
-
-        st.sidebar.metric(
-            "Latest Data Date",
-            status.get("latest_data_date") or "N/A"
-        )
-
-        last_update = status.get("last_successful_update")
-
-        if last_update:
-            update_time = pd.to_datetime(last_update)
-            st.sidebar.caption(
-                f"Last Successful Update: "
-                f"{update_time.strftime('%Y-%m-%d %H:%M:%S %Z')}"
-            )
-
+if st.sidebar.button("🔎 Search City", width="stretch"):
+    if city_query.strip():
+        try:
+            with st.spinner("Searching for cities..."):
+                results = search_city(city_query.strip())
+            if results:
+                st.session_state.city_results = results
+                st.session_state.city_choice = 0
+                st.rerun()
+            else:
+                st.sidebar.warning("No matching cities found.")
+        except Exception as error:
+            st.sidebar.error(f"City search failed: {error}")
     else:
+        st.sidebar.warning("Please enter a city name.")
 
-        st.sidebar.info("Update status is not available yet.")
+city_results = st.session_state.city_results
 
-    st.sidebar.success("Weather data is up to date!")
+def city_label(index):
+    city = city_results[index]
+    parts = [city["name"], city.get("admin1", ""), city["country"]]
+    location = ", ".join(part for part in parts if part)
+    return f"{location} ({city['latitude']:.3f}, {city['longitude']:.3f})"
 
+selected_index = st.sidebar.selectbox(
+    "Select a matching location",
+    options=list(range(len(city_results))),
+    format_func=city_label,
+    key="city_choice"
+)
+
+selected_city = city_results[selected_index]
+selected_city_id = create_city_id(selected_city)
+
+refresh_clicked = st.sidebar.button(
+    "🔄 Refresh Weather Data",
+    width="stretch"
+)
+
+if (
+    st.session_state.get("current_city_id") != selected_city_id
+    or "city_data" not in st.session_state
+    or refresh_clicked
+):
+    try:
+        with st.spinner(
+            f"Loading weather data for {selected_city['name']}, "
+            f"{selected_city['country']}..."
+        ):
+            city_result = update_city_weather(selected_city)
+
+        st.session_state.city_data = city_result["data"]
+        st.session_state.city_status = city_result["status"]
+        st.session_state.current_city_id = selected_city_id
+
+    except Exception as error:
+        st.error(
+            f"Could not update weather data for "
+            f"{selected_city['name']}, {selected_city['country']}."
+        )
+        st.exception(error)
+        st.stop()
+
+df = st.session_state.city_data.copy()
+
+numeric_columns = [
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "temperature_2m_mean",
+    "relative_humidity_2m_mean",
+    "precipitation_sum",
+    "wind_speed_10m_max",
+    "sunshine_duration"
+]
+
+for column in numeric_columns:
+    if column in df.columns:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+
+df["time"] = pd.to_datetime(df["time"], errors="coerce")
+df["sunshine_hours"] = df["sunshine_duration"] / 3600
+df = df.dropna(subset=["time"]).sort_values("time")
+
+STATUS_FILE = (
+    BASE_DIR / "reports" / "cities" /
+    f"{selected_city_id}_status.json"
+)
+HISTORY_FILE = (
+    BASE_DIR / "reports" / "cities" /
+    f"{selected_city_id}_history.csv"
+)
+
+st.sidebar.markdown("---")
+st.sidebar.subheader("📡 Data Update Status")
+
+status = st.session_state.get("city_status", {})
+if STATUS_FILE.exists():
+    with open(STATUS_FILE, "r", encoding="utf-8") as file:
+        status = json.load(file)
+
+st.sidebar.metric("Total Records", status.get("total_records", len(df)))
+st.sidebar.metric("New Records", status.get("new_records", 0))
+st.sidebar.metric("Latest Data Date", status.get("latest_data_date") or "N/A")
+
+last_update = status.get("last_successful_update")
+if last_update:
+    update_time = pd.to_datetime(last_update)
     st.sidebar.caption(
-        f"Last updated: {last_updated}"
+        "Last Successful Update: "
+        f"{update_time.strftime('%Y-%m-%d %H:%M:%S %Z')}"
     )
 
-except subprocess.CalledProcessError as error:
-
-    st.error("Weather data update failed.")
-
-    st.code(error.stderr or str(error))
-
-    st.stop()
-
-except Exception as error:
-
-    st.error("An unexpected error occurred.")
-
-    st.exception(error)
-
-    st.stop()
+st.sidebar.success("Weather data loaded successfully!")
 
 
 # ==========================================
@@ -272,12 +267,15 @@ def style_chart(fig, height=380):
 # 5. HEADER
 # ==========================================
 
-st.title("🌤️ Tehran Weather Dashboard")
+st.title(
+    f"🌤️ {selected_city['name']}, "
+    f"{selected_city['country']} Weather Dashboard"
+)
 
 st.markdown(
     '<p class="dashboard-subtitle">'
     'Interactive Weather Data Analysis | '
-    '365 Days of Weather Insights'
+    'Historical Weather Insights'
     '</p>',
     unsafe_allow_html=True
 )
@@ -332,9 +330,20 @@ st.sidebar.success(
 st.sidebar.markdown("---")
 
 st.sidebar.caption(
-    "Data source: Tehran Weather Dataset"
+    f"Data source: Open-Meteo Archive | {selected_city['name']}, {selected_city['country']}" 
 )
 
+# close program button
+st.sidebar.divider()
+
+if st.sidebar.button(
+    "⏹ Exit Dashboard",
+    type="primary",
+    use_container_width=True
+):
+    stop_file = Path(__file__).resolve().parent / ".stop_dashboard"
+    stop_file.write_text("stop", encoding="utf-8")
+    st.sidebar.success("Closing dashboard...")
 
 # ==========================================
 # 7. KPI CARDS
@@ -481,7 +490,7 @@ temperature_chart.update_layout(
 
 st.plotly_chart(
     style_chart(temperature_chart),
-    #use_container_width=True
+    #width="stretch"
     width="stretch"
 )
 
@@ -891,8 +900,6 @@ st.dataframe(
 # UPDATE HISTORY
 # ==========================================
 
-HISTORY_FILE = BASE_DIR / "reports" / "update_history.csv"
-
 st.markdown("---")
 st.header("Update History")
 
@@ -959,7 +966,7 @@ csv_data = filtered_df.to_csv(
 st.download_button(
     label="Download Filtered Weather Data",
     data=csv_data,
-    file_name="tehran_weather_filtered.csv",
+    file_name=f"{selected_city_id}_weather_filtered.csv",
     mime="text/csv"
 )
 
@@ -972,7 +979,7 @@ if not seasonal_summary.empty:
     st.download_button(
         label="Download Seasonal Summary",
         data=seasonal_csv,
-        file_name="tehran_seasonal_summary.csv",
+        file_name=f"{selected_city_id}_seasonal_summary.csv",
         mime="text/csv"
     )
 
@@ -986,7 +993,7 @@ st.markdown("---")
 st.markdown(
     """
     <div style="text-align:center; color:#8B949E;">
-        <p><b>Tehran Weather Dashboard</b></p>
+        <p><b>Multi-City Weather Dashboard</b></p>
         <p>Built with Python | Pandas | Plotly | Streamlit</p>
         <p>Weather Data Analysis Portfolio Project</p>
     </div>
