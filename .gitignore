@@ -1,1 +1,6 @@
-project files are in master branch
+.idea/
+build/
+dist/
+installer_output/
+__pycache__/
+*.py[cod]
