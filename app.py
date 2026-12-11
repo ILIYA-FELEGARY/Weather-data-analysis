@@ -8,6 +8,8 @@ import signal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("WEATHER_ANALYSIS_DATA_DIR", str(Path.home() / "AppData" / "Local" / "WeatherAnalysis")))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(BASE_DIR))
 
 from src.multi_city_weather import (
@@ -187,11 +189,11 @@ df["sunshine_hours"] = df["sunshine_duration"] / 3600
 df = df.dropna(subset=["time"]).sort_values("time")
 
 STATUS_FILE = (
-    BASE_DIR / "reports" / "cities" /
+    DATA_DIR / "reports" / "cities" /
     f"{selected_city_id}_status.json"
 )
 HISTORY_FILE = (
-    BASE_DIR / "reports" / "cities" /
+    DATA_DIR / "reports" / "cities" /
     f"{selected_city_id}_history.csv"
 )
 
@@ -341,7 +343,7 @@ if st.sidebar.button(
     type="primary",
     use_container_width=True
 ):
-    stop_file = Path(__file__).resolve().parent / ".stop_dashboard"
+    stop_file = DATA_DIR / ".stop_dashboard"
     stop_file.write_text("stop", encoding="utf-8")
     st.sidebar.success("Closing dashboard...")
 

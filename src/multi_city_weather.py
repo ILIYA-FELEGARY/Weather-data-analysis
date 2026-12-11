@@ -1,5 +1,6 @@
 
 import json
+import os
 import re
 import unicodedata
 import requests
@@ -14,10 +15,10 @@ from datetime import date, datetime, timedelta
 # ==========================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-RAW_DIR = BASE_DIR / "data" / "raw" / "cities"
-PROCESSED_DIR = BASE_DIR / "data" / "processed" / "cities"
-REPORT_DIR = BASE_DIR / "reports" / "cities"
+DATA_DIR = Path(os.environ.get("WEATHER_ANALYSIS_DATA_DIR", str(Path.home() / "AppData" / "Local" / "WeatherAnalysis")))
+RAW_DIR = DATA_DIR / "data" / "raw" / "cities"
+PROCESSED_DIR = DATA_DIR / "data" / "processed" / "cities"
+REPORT_DIR = DATA_DIR / "reports" / "cities"
 
 for folder in [RAW_DIR, PROCESSED_DIR, REPORT_DIR]:
     folder.mkdir(parents=True, exist_ok=True)
@@ -421,48 +422,3 @@ def update_city_weather(city):
         "status": status,
         "file": str(processed_file)
     }
-
-
-# ==========================================
-# TEST MULTI-CITY SYSTEM
-# ==========================================
-
-if __name__ == "__main__":
-
-    results = search_city("London")
-
-    if results:
-
-        print("\nAvailable cities:")
-
-        for index, city in enumerate(results):
-
-            print(
-                index,
-                city["name"],
-                "-",
-                city["country"]
-            )
-
-        selected_city = results[0]
-
-        print("\nSelected city:")
-        print(selected_city)
-
-        result = update_city_weather(
-            selected_city
-        )
-
-        print("\nWeather update completed!")
-
-        print("City:", selected_city["name"])
-
-        print("Total records:", result["status"]["total_records"])
-
-        print("Latest date:", result["status"]["latest_data_date"])
-
-        print("Saved file:", result["file"])
-
-    else:
-
-        print("City not found.")
