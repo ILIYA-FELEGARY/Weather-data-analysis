@@ -1,12 +1,12 @@
-# 🌤️ Tehran Weather Data Analysis
+# 🌤️ Weather Data Analysis
 
-An end-to-end weather data analysis project focused on exploring, analyzing, and visualizing daily weather conditions in Tehran, Iran.
+An end-to-end weather data analysis project focused on exploring, analyzing, and visualizing daily weather conditions in any city you want.
 
 The project combines Python data analysis libraries with an interactive Streamlit dashboard to discover weather patterns and present meaningful insights.
 
 ## 📌 Project Overview
 
-This project analyzes 365 days of weather data for Tehran, covering **November 17, 2025 to November 16, 2026**.
+This project analyzes 365 days of weather data, covering **November 17, 2025 to November 16, 2026**.
 
 It explores temperature, precipitation, humidity, wind speed, and sunshine duration through data cleaning, exploratory analysis, statistical summaries, and interactive visualizations.
 
